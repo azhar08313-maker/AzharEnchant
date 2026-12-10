@@ -1,0 +1,57 @@
+name: Build AzharEnchant Paper 26.3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Set up Gradle 9.2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Extract AzharEnchant source package
+        run: |
+          test -s AzharEnchant-Paper-26.3-build-kit.zip
+          mkdir -p build-src
+          unzip -q AzharEnchant-Paper-26.3-build-kit.zip -d build-src
+          test -f build-src/azharbuild/build.gradle
+          test -f build-src/azharbuild/src/main/resources/plugin.yml
+
+      - name: Compile and package plugin
+        working-directory: build-src/azharbuild
+        run: gradle --no-daemon clean build
+
+      - name: Verify JAR structure
+        run: |
+          test -s build-src/azharbuild/build/libs/AzharEnchant.jar
+          jar tf build-src/azharbuild/build/libs/AzharEnchant.jar | grep -q '^plugin.yml$'
+          jar tf build-src/azharbuild/build/libs/AzharEnchant.jar | grep -q '^com/azhar/enchant/AzharEnchant.class$'
+          echo 'JAR compilation and structural checks passed.'
+
+      - name: Upload AzharEnchant.jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzharEnchant-Paper-26.3
+          path: build-src/azharbuild/build/libs/AzharEnchant.jar
+          if-no-files-found: error
+          retention-days: 30
+          
